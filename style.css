@@ -1,0 +1,141 @@
+/* Ulti Throws · diseño. Mismo lenguaje visual que Ulti Coach (colores, letras y tarjetas copiados de
+   su style.css): si cambias la marca allá, cámbiala aquí también. */
+
+/* ---------- Tokens ---------- */
+:root {
+  color-scheme: dark;
+  /* Superficies: verde cancha muy oscuro */
+  --bg: #06140f;
+  --surface: #0d2019;
+  --surface-2: #132a21;
+  --surface-3: #1a3429;
+  --border: #20392f;
+  --text: #f3ecdc;   /* marfil */
+  --text-2: #cfc8b4;
+  --muted: #93a99b;
+
+  /* Acento: marfil sobre verde, como la marca */
+  --accent: #e9dfc6;
+  --accent-strong: #42966a;
+  --accent-ink: #0c2a1f;
+
+
+  /* Estado (solo para mejoró / empeoró y alertas, siempre con ícono) */
+  --good: #7ee2a8;
+  --warn: #f2c46d;
+  --bad: #f08a7e;
+
+  --radius: 26px;
+  --radius-sm: 18px;
+  /* Profundidad: superficie más clara arriba, borde de luz y sombra amplia */
+  --card-bg: linear-gradient(180deg, #11271f 0%, #0c1e17 100%);
+  --card-border: #1f3a2f;
+  --card-shadow: inset 0 1px 0 rgba(243, 236, 220, 0.05), 0 8px 20px rgba(0, 0, 0, 0.45);
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-body: "Barlow", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+/* ---------- Base ---------- */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; }
+a, button, label, input, select { touch-action: manipulation; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/1.5 var(--font-body); -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+h1, h2, h3, p { margin: 0; }
+[hidden] { display: none !important; }
+
+input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; height: 32px; width: 100%; }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 99px; background: var(--surface-3); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; background: var(--accent); border: 3px solid var(--bg); }
+input[type=range]::-moz-range-track { height: 6px; border-radius: 99px; background: var(--surface-3); }
+input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 3px solid var(--bg); }
+progress { width: 100%; accent-color: var(--accent); }
+
+.num { font-family: var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+.muted { color: var(--muted); }
+.small { font-size: 0.875rem; }
+.eyebrow { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.display { font-family: var(--font-display); font-weight: 700; font-size: 2.4rem; line-height: 1.02; letter-spacing: 0.005em; overflow-wrap: anywhere; }
+.icon { width: 20px; height: 20px; flex: none; }
+.error-text { color: var(--bad); }
+
+/* ---------- Estructura ---------- */
+.app { max-width: 1080px; margin: 0 auto; padding: 0 16px calc(env(safe-area-inset-bottom) + 32px); }
+.topbar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: calc(env(safe-area-inset-top) + 10px) 0 10px;
+  background: linear-gradient(var(--bg) 72%, transparent);
+}
+.brand { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-display); font-weight: 500; font-size: 1.15rem; letter-spacing: 0.32em; color: var(--text); }
+.brand-mark { width: 44px; height: 31px; display: block; }
+main { display: flex; flex-direction: column; gap: 40px; outline: none; }
+section { display: flex; flex-direction: column; gap: 16px; }
+.page-head { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.section-title { font-family: var(--font-display); font-weight: 700; font-size: 1.45rem; letter-spacing: 0.01em; overflow-wrap: anywhere; }
+.section-title-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 22px; box-shadow: var(--card-shadow); }
+
+/* ---------- Botones ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 20px; border-radius: 14px;
+  font-weight: 600; font-size: 1rem; cursor: pointer;
+  transition: transform .12s var(--ease), background-color .2s, filter .2s;
+}
+.btn:active { transform: scale(0.97); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); }
+.btn.primary:active { filter: brightness(0.9); }
+.btn.secondary { background: var(--surface-2); border: 1px solid var(--border); }
+.btn.secondary:active, .btn.ghost:active { background: var(--surface-3); }
+.btn.ghost { color: var(--text-2); }
+.btn.block { width: 100%; }
+.btn.disabled { opacity: 0.5; pointer-events: none; }
+.icon-btn { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: var(--muted); transition: background-color .15s, color .15s; }
+.icon-btn:hover, .icon-btn:active { background: var(--surface-2); color: var(--text); }
+
+/* ---------- Formularios ---------- */
+.field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.segmented { display: inline-flex; padding: 4px; border-radius: 14px; background: var(--surface-2); }
+.segmented.wide { display: flex; }
+.segmented label { flex: 1; display: grid; place-items: center; min-height: 40px; padding: 0 12px; border-radius: 10px; font-size: 0.95rem; font-weight: 600; color: var(--muted); cursor: pointer; transition: background-color .2s, color .2s; }
+.segmented input { position: absolute; opacity: 0; pointer-events: none; }
+.segmented label:has(input:checked) { background: var(--accent); color: var(--accent-ink); }
+.segmented label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- Avisos y consejos ---------- */
+.banner { display: flex; gap: 10px; align-items: flex-start; background: rgba(140, 199, 160, 0.1); border: 1px solid rgba(140, 199, 160, 0.35); color: var(--text-2); border-radius: var(--radius-sm); padding: 10px 14px; font-size: 0.875rem; }
+.banner .icon { color: var(--good); margin-top: 2px; }
+.banner.warn { background: rgba(251, 191, 36, 0.1); border-color: rgba(251, 191, 36, 0.4); }
+.banner.warn .icon { color: var(--warn); }
+.tips { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--text-2); font-size: 0.92rem; }
+
+/* ---------- Ir a Ulti Coach ---------- */
+.switch-app {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px;
+  border-radius: 99px; border: 1px solid var(--border); background: var(--surface-2);
+  font-size: 0.9rem; font-weight: 600; color: var(--text-2);
+}
+.switch-app:active { background: var(--surface-3); }
+
+/* ---------- Captura ---------- */
+.capture { display: flex; flex-direction: column; gap: 18px; }
+.pick-row { display: grid; gap: 10px; }
+.analysis { display: grid; gap: 10px; }
+
+/* ---------- Reproductor ---------- */
+.stage { position: relative; width: 100%; margin: 0 auto; background: #000; border-radius: var(--radius-sm); overflow: hidden; isolation: isolate; -webkit-mask-image: -webkit-radial-gradient(white, black); transform: translateZ(0); }
+.stage video { display: block; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.transport { display: flex; justify-content: center; align-items: center; gap: 18px; }
+.transport .icon-btn { width: 52px; height: 52px; border-radius: 16px; background: var(--surface-2); color: var(--text); }
+.transport .icon-btn .icon { width: 24px; height: 24px; }
+.play-btn { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); }
+.play-btn .icon { width: 26px; height: 26px; fill: currentColor; }
+.play-btn:active, .transport .icon-btn:active { transform: scale(0.94); }
+.readout { margin-top: -8px; text-align: center; }
+.chip-toggle { min-height: 36px; padding: 0 14px; border-radius: 99px; font-size: 0.85rem; font-weight: 600; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); }
+.chip-toggle[aria-pressed="true"] { background: rgba(242, 196, 109, 0.16); border-color: rgba(242, 196, 109, 0.5); color: var(--warn); }
