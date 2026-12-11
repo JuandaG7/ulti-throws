@@ -23,7 +23,8 @@
     import { results as tags } from "./tags.test.js";
     import { results as stats } from "./stats.test.js";
     import { results as db } from "./db.test.js";
-    const results = [...throws, ...metrics, ...tags, ...stats, ...db];
+    import { results as backup } from "./backup.test.js";
+    const results = [...throws, ...metrics, ...tags, ...stats, ...db, ...backup];
     const failed = results.filter((r) => !r.ok).length;
     document.getElementById("summary").innerHTML = failed
       ? `<strong class="fail">${failed} de ${results.length} fallaron</strong>`

@@ -32,6 +32,7 @@ Luego abre http://localhost:5299. Desde el iPhone (mismo Wi-Fi): `http://<IP de 
 | `tags.js` | Tus etiquetas de cada lanzamiento: tipo, curva (IO/OI), distancia, viento y resultado |
 | `db.js` | Guarda las sesiones en el celular (IndexedDB), con el esqueleto comprimido |
 | `stats.js`, `progress.js` | Pestaña Progreso: estadísticas por tipo y por semana, medidas promedio y tus sesiones |
+| `backup.js` | Respaldo: exportar e importar todas tus sesiones en un archivo JSON (sin video) |
 | `store.js` | Datos en el celular, con nombre propio (`ulti-throws:v1`) |
 | `icons.js`, `icons/` | Íconos |
 | `sw.js`, `manifest.json` | Instalarla en el iPhone y usarla sin internet |

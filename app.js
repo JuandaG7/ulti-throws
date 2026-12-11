@@ -187,6 +187,7 @@ async function analyze(file) {
     session = createSession({ raw, name: file.name.replace(/\.[^.]+$/, ""), hand: prefs().hand, video });
     // Fecha de grabación (para las estadísticas por semana), si el archivo la trae y es creíble.
     if (file.lastModified > Date.UTC(2015, 0) && file.lastModified <= Date.now()) session.recordedAt = file.lastModified;
+    session.updatedAt = session.createdAt;
     findThrows();
     hasVideo = true;
     box.hidden = true;
@@ -469,6 +470,7 @@ let saveTimer = null;
 function persist() {
   clearTimeout(saveTimer);
   const s = session;
+  s.updatedAt = Date.now(); // al importar un respaldo gana la copia cambiada más tarde
   saveTimer = setTimeout(() => setSaved(saveSeries(s)), 500);
 }
 
@@ -528,8 +530,8 @@ async function attachVideo(file) {
   }
 }
 
-// Si borras desde Progreso la sesión que está abierta, se cierra.
-function closeIfDeleted(id) {
+// Si desde Progreso se borra la sesión abierta (o la reemplaza un respaldo), se cierra.
+function closeIfGone(id) {
   if (session?.id !== id) return;
   pause();
   session = null;
@@ -544,7 +546,7 @@ function showTab({ scroll = true } = {}) {
   document.querySelectorAll(".tabbar a").forEach((a) => a.setAttribute("aria-current", a.getAttribute("href") === `#${tab}` ? "page" : "false"));
   if (tab === "progreso") {
     pause();
-    renderProgress(view.querySelector('[data-tab="progreso"]'), { onOpen: openSaved, onDeleted: closeIfDeleted });
+    renderProgress(view.querySelector('[data-tab="progreso"]'), { onOpen: openSaved, onGone: closeIfGone });
   } else if (session) requestAnimationFrame(redraw);
   if (scroll) window.scrollTo(0, 0);
 }

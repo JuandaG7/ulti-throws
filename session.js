@@ -3,7 +3,7 @@
 // comparar con un lanzador de referencia y reconocer el tipo con tus videos etiquetados.
 //
 // Sesión: {
-//   v: 1, id, createdAt, name, hand: "R"|"L", duration (s), w, h (px del video), fps (cuadros distintos/s),
+//   v: 1, id, createdAt, updatedAt (último cambio tuyo), recordedAt? (fecha del video), name, hand: "R"|"L", duration (s), w, h (px del video), fps (cuadros distintos/s),
 //   frames: [{ t (s), p: [x, y] × 33 (imagen, 0–1) | null, c: [visibilidad 0–1] × 33 | null,
 //              w: [x, y, z] × 33 (mundo, metros, centrado en la cadera) | null }],
 //   throws: [{ id, release (s, la suelta), start, end (armado y remate, s), peak (m/s de la mano),

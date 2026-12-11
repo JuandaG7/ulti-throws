@@ -231,3 +231,5 @@ section { display: flex; flex-direction: column; gap: 16px; }
 .session-open { flex: 1; display: grid; gap: 2px; padding: 12px 0; text-align: left; min-width: 0; }
 .session-when { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 .session-name { font-weight: 600; overflow-wrap: anywhere; }
+.backup { display: grid; gap: 12px; }
+.backup [data-backup-status]:empty { display: none; }

@@ -1,7 +1,9 @@
-// Pestaña Progreso: tus estadísticas (por tipo y por semana, medidas promedio) y tus sesiones
-// guardadas. Todo sale de lo guardado en este celular (db.js); los cálculos están en stats.js.
+// Pestaña Progreso: tus estadísticas (por tipo y por semana, medidas promedio), tus sesiones
+// guardadas y el respaldo (exportar / importar). Todo sale de lo guardado en este celular (db.js);
+// los cálculos están en stats.js y el formato del respaldo en backup.js.
 import { icon } from "./icons.js";
-import { listSeries, deleteSession } from "./db.js";
+import { listSeries, deleteSession, loadAll, saveSession } from "./db.js";
+import { buildBackup, backupFileName, parseBackup, planImport } from "./backup.js";
 import { allThrows, byType, byWeek, summarize, sessionDate } from "./stats.js";
 import { METRICS } from "./metrics.js";
 import { option } from "./tags.js";
@@ -17,7 +19,8 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 // Barra de % de completos (el número va escrito al lado: no depende del color).
 const bar = (rate) => `<span class="bar" aria-hidden="true"><span style="width: ${rate == null ? 0 : Math.round(rate * 100)}%"></span></span>`;
 
-export async function renderProgress(el, { onOpen, onDeleted }) {
+// onGone(id): esa sesión se borró o la reemplazó un respaldo (si está abierta, hay que cerrarla).
+export async function renderProgress(el, { onOpen, onGone }) {
   el.innerHTML = `<header class="page-head"><h1 class="display">Progreso</h1><p class="muted small">Cargando…</p></header>`;
   let list;
   try {
@@ -40,11 +43,87 @@ export async function renderProgress(el, { onOpen, onDeleted }) {
       if (!confirm(`¿Borrar la sesión "${s.name}" del ${dayFmt.format(sessionDate(s))}? Se borran sus lanzamientos, medidas y etiquetas, y no se puede deshacer.`)) return;
       await deleteSession(s.id);
       list = list.filter((x) => x.id !== s.id);
-      onDeleted(s.id);
+      onGone(s.id);
       draw();
     }));
+    el.querySelector("[data-export]")?.addEventListener("click", () => exportAll(el));
+    el.querySelector("[data-import]").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      const said = await importFile(file, list, onGone);
+      if (said.changed) list = await listSeries();
+      draw();
+      status(el, said.text, said.error);
+    });
   };
   draw();
+}
+
+const status = (el, text, error = false) => {
+  const p = el.querySelector("[data-backup-status]");
+  p.textContent = text;
+  p.classList.toggle("error-text", error);
+};
+
+async function exportAll(el) {
+  const btn = el.querySelector("[data-export]");
+  btn.classList.add("disabled");
+  status(el, "Preparando el respaldo…");
+  try {
+    const sessions = await loadAll();
+    const name = backupFileName();
+    const blob = new Blob([JSON.stringify(buildBackup(sessions))], { type: "application/json" });
+    const how = await deliver(blob, name);
+    const size = `${(blob.size / 1e6).toFixed(1).replace(".", ",")} MB`;
+    status(el, how === "cancelled" ? "No se exportó." : `Listo: ${name} (${sessions.length} ${sessions.length === 1 ? "sesión" : "sesiones"}, ${size}). Guárdalo en Archivos o iCloud.`);
+  } catch (err) {
+    console.error(err);
+    status(el, `No se pudo exportar: ${err.message ?? "error del celular"}.`, true);
+  } finally {
+    btn.classList.remove("disabled");
+  }
+}
+
+// En el celular, la hoja de compartir (Guardar en Archivos, AirDrop…); en la computadora, una descarga.
+async function deliver(blob, name) {
+  const file = new File([blob], name, { type: "application/json" });
+  if (window.matchMedia?.("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: name });
+      return "shared";
+    } catch (err) {
+      if (err.name === "AbortError") return "cancelled";
+    }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  return "downloaded";
+}
+
+async function importFile(file, list, onGone) {
+  try {
+    const { sessions, bad } = parseBackup(await file.text());
+    const plan = planImport(list, sessions);
+    for (const s of [...plan.add, ...plan.update]) await saveSession(s);
+    plan.update.forEach((s) => onGone(s.id));
+    const parts = [
+      plan.add.length && `${plan.add.length} ${plan.add.length === 1 ? "nueva" : "nuevas"}`,
+      plan.update.length && `${plan.update.length} ${plan.update.length === 1 ? "actualizada" : "actualizadas"}`,
+      plan.same && `${plan.same} ya ${plan.same === 1 ? "estaba" : "estaban"}`,
+    ].filter(Boolean);
+    const text = sessions.length
+      ? `Importado: ${parts.join(", ")}.${bad ? ` ${bad} ${bad === 1 ? "sesión dañada no se pudo leer" : "sesiones dañadas no se pudieron leer"}.` : ""}`
+      : "Ese respaldo no trae sesiones que se puedan leer.";
+    return { text, error: !sessions.length, changed: plan.add.length + plan.update.length > 0 };
+  } catch (err) {
+    return { text: err.message, error: true, changed: false };
+  }
 }
 
 function page(list) {
@@ -53,8 +132,8 @@ function page(list) {
   if (!list.length) {
     return `${head}<section class="card empty">
       <p>Todavía no hay sesiones guardadas.</p>
-      <p class="muted small">Graba una serie en <a class="link" href="#lanzar">Lanzar</a>: se guarda sola, y aquí verás cómo te va por tipo de lanzamiento y semana a semana.</p>
-    </section>${installNote()}`;
+      <p class="muted small">Graba una serie en <a class="link" href="#lanzar">Lanzar</a>: se guarda sola, y aquí verás cómo te va por tipo de lanzamiento y semana a semana. ¿Vienes de otro celular? Importa tu respaldo abajo.</p>
+    </section>${backup(0)}${installNote()}`;
   }
   const all = allThrows(list);
   const types = byType(all);
@@ -109,6 +188,7 @@ function page(list) {
       <h2 class="section-title">Tus sesiones</h2>
       <div class="card rows">${list.map(sessionRow).join("")}</div>
     </section>
+    ${backup(list.length)}
     ${installNote()}`;
 }
 
@@ -134,8 +214,20 @@ function sessionRow(s) {
   </div>`;
 }
 
+function backup(n) {
+  return `<section>
+    <h2 class="section-title">Respaldo</h2>
+    <div class="card backup">
+      <p class="small muted">Todas tus sesiones en un archivo, para no perderlas o pasarlas a otro celular. Lleva el esqueleto, los lanzamientos y tus etiquetas; el video no.</p>
+      ${n ? `<button type="button" class="btn primary block" data-export>Exportar ${n === 1 ? "la sesión" : `las ${n} sesiones`}</button>` : ""}
+      <label class="btn secondary block">Importar un respaldo<input type="file" accept=".json,application/json" hidden data-import></label>
+      <p class="small" data-backup-status role="status"></p>
+    </div>
+  </section>`;
+}
+
 // En el iPhone, Safari borra los datos de una página que no abres en 7 días; instalada, no.
 function installNote() {
   const installed = window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone;
-  return installed ? "" : `<p class="banner warn">${icon("alert")}<span>Instala Ulti Throws en tu pantalla de inicio (Safari: Compartir → Agregar a inicio). Si no, Safari puede borrar tus sesiones si pasas 7 días sin abrirla.</span></p>`;
+  return installed ? "" : `<p class="banner warn">${icon("alert")}<span>Instala Ulti Throws en tu pantalla de inicio (Safari: Compartir → Agregar a inicio). Si no, Safari puede borrar tus sesiones si pasas 7 días sin abrirla. Y exporta un respaldo de vez en cuando.</span></p>`;
 }

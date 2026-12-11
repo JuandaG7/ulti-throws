@@ -6,7 +6,7 @@
 // - "frames": los cuadros del esqueleto, comprimidos. Solo se leen al abrir esa sesión.
 //
 // Ojo: en el iPhone, Safari borra los datos de una página que no abres en 7 días. Instalada en la
-// pantalla de inicio no los borra. Para no perder nada: exportar (paso siguiente).
+// pantalla de inicio no los borra. Para no perder nada: exportar un respaldo (backup.js).
 const NAME = "ulti-throws";
 let dbp = null;
 
@@ -101,6 +101,15 @@ export async function loadSession(id) {
   const [series, packed] = await run(["series", "frames"], "readonly", (s, f) => Promise.all([req(s.get(id)), req(f.get(id))]));
   if (!series) return null;
   return { ...series, frames: packed ? unpack(packed) : [] };
+}
+
+// Todas las sesiones completas, cuadros incluidos (para exportar el respaldo).
+export async function loadAll() {
+  const [series, packed] = await run(["series", "frames"], "readonly", (s, f) => Promise.all([req(s.getAll()), req(f.getAll())]));
+  const frames = new Map(packed.map((p) => [p.id, p]));
+  return series
+    .sort((a, b) => (a.recordedAt ?? a.createdAt) - (b.recordedAt ?? b.createdAt))
+    .map((s) => ({ ...s, frames: frames.has(s.id) ? unpack(frames.get(s.id)) : [] }));
 }
 
 export function deleteSession(id) {
