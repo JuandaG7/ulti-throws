@@ -139,3 +139,21 @@ section { display: flex; flex-direction: column; gap: 16px; }
 .readout { margin-top: -8px; text-align: center; }
 .chip-toggle { min-height: 36px; padding: 0 14px; border-radius: 99px; font-size: 0.85rem; font-weight: 600; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); }
 .chip-toggle[aria-pressed="true"] { background: rgba(242, 196, 109, 0.16); border-color: rgba(242, 196, 109, 0.5); color: var(--warn); }
+
+/* ---------- Lanzamientos de la serie ---------- */
+.scrub { position: relative; }
+.marks { position: absolute; inset: 0; pointer-events: none; }
+.marks span { position: absolute; top: 50%; width: 3px; height: 16px; border-radius: 2px; background: var(--warn); transform: translate(-50%, -50%); }
+.throws { display: grid; gap: 12px; padding: 18px; }
+.throw-list { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.throw-list:empty { display: none; }
+.throw-chip {
+  flex: none; display: inline-flex; align-items: baseline; gap: 8px; min-height: 44px; padding: 0 16px;
+  border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border);
+  font-family: var(--font-display); font-weight: 700; font-size: 1.2rem;
+}
+.throw-chip span { font-size: 0.85rem; font-weight: 500; color: var(--muted); }
+.throw-chip[aria-current="true"] { background: rgba(242, 196, 109, 0.16); border-color: rgba(242, 196, 109, 0.55); color: var(--warn); }
+.throw-chip[aria-current="true"] span { color: var(--warn); }
+.throw-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.throw-actions .btn { flex: 1 1 auto; min-height: 44px; padding: 0 14px; font-size: 0.95rem; }

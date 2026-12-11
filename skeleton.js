@@ -39,7 +39,8 @@ export function fitCanvas(canvas) {
 }
 
 // Dibuja el cuadro `index` de la sesión. El canvas cubre exactamente el video (misma proporción).
-export function drawSkeleton(canvas, session, index, { hand = "R" } = {}) {
+// release: en el cuadro de la suelta, un anillo marca la mano que lanza.
+export function drawSkeleton(canvas, session, index, { hand = "R", release = false } = {}) {
   const ctx = canvas.getContext("2d");
   const W = canvas.width;
   const H = canvas.height;
@@ -85,5 +86,13 @@ export function drawSkeleton(canvas, session, index, { hand = "R" } = {}) {
   ctx.lineWidth = 3 * dpr;
   ctx.strokeStyle = COLORS.bone;
   ctx.stroke();
+  if (release) {
+    const w = pt(arm[2]);
+    ctx.beginPath();
+    ctx.arc(w.x, w.y, 16 * dpr, 0, Math.PI * 2);
+    ctx.lineWidth = 3 * dpr;
+    ctx.strokeStyle = COLORS.arm;
+    ctx.stroke();
+  }
   return true;
 }

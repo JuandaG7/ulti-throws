@@ -6,7 +6,9 @@
 //   v: 1, id, createdAt, name, hand: "R"|"L", duration (s), w, h (px del video), fps (cuadros distintos/s),
 //   frames: [{ t (s), p: [x, y] × 33 (imagen, 0–1) | null, c: [visibilidad 0–1] × 33 | null,
 //              w: [x, y, z] × 33 (mundo, metros, centrado en la cadera) | null }],
-//   throws: [] // Paso siguiente: { id, release (s), start, end, metrics: {...}, tags: { tipo, ... } }
+//   throws: [{ id, release (s, la suelta), start, end (armado y remate, s), peak (m/s de la mano),
+//              auto (lo encontró la app o se corrigió a mano) }] → ver throws.js
+//            Lo que viene: metrics: {...}, tags: { tipo, ... }
 // }
 // El video nunca se guarda: solo el esqueleto. Pesa poco y no expone imágenes tuyas.
 import { uid } from "./store.js";

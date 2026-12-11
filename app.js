@@ -1,10 +1,11 @@
-// Ulti Throws. Fase 1, paso 1: grabar o subir un video, detectar la pose cuadro a
-// cuadro y verla encima del video, en cámara lenta y avanzando cuadro por cuadro.
-// Lo que sigue (no ahora): detectar cada lanzamiento, medirlo, etiquetarlo y guardarlo (IndexedDB).
+// Ulti Throws. Fase 1: grabar o subir un video, detectar la pose cuadro a cuadro y verla encima
+// del video, en cámara lenta y cuadro por cuadro (paso 1); encontrar cada lanzamiento y su suelta,
+// con corrección a mano (paso 2). Lo que sigue: medirlo, etiquetarlo y guardarlo (IndexedDB).
 import { icon } from "./icons.js";
 import { prefs, savePrefs } from "./store.js";
 import { createSession, detectedShare, frameIndexAt } from "./session.js";
 import { drawSkeleton, fitCanvas } from "./skeleton.js";
+import { detectThrows, markRelease, removeThrow, throwNear } from "./throws.js";
 
 const MAX_SECONDS = 90; // una serie de ~5 lanzamientos cabe en menos de un minuto
 const SAMPLE_FPS = 30; // cuadros analizados por segundo de video
@@ -24,6 +25,9 @@ let session = null; // la sesión analizada que se está viendo
 let busy = false;
 let cancelled = false;
 let showSkeleton = true;
+let stopAt = null; // "Ver desde el armado": dónde pausar (fin del remate)
+
+const secs = (t) => t.toFixed(2).replace(".", ",");
 
 // ---------- Pantalla ----------
 
@@ -81,14 +85,27 @@ function render() {
         <button type="button" class="play-btn" data-act="play" aria-label="Reproducir">${icon("play")}</button>
         <button type="button" class="icon-btn" data-act="next" aria-label="Cuadro siguiente">${icon("stepFwd")}</button>
       </div>
-      <input type="range" min="0" max="1" step="0.001" value="0" aria-label="Posición del video" data-scrub>
+      <div class="scrub">
+        <input type="range" min="0" max="1" step="0.001" value="0" aria-label="Posición del video" data-scrub>
+        <div class="marks" data-marks aria-hidden="true"></div>
+      </div>
       <p class="small muted readout num" data-readout></p>
+      <div class="card throws">
+        <span class="eyebrow" data-throws-title>Lanzamientos</span>
+        <div class="throw-list" data-throws></div>
+        <p class="small muted" data-throws-hint></p>
+        <div class="throw-actions">
+          <button type="button" class="btn secondary" data-act="mark">Marcar suelta aquí</button>
+          <button type="button" class="btn secondary" data-act="replay" hidden>${icon("play")} Ver desde el armado</button>
+          <button type="button" class="btn ghost" data-act="remove" hidden>Quitar</button>
+        </div>
+      </div>
       <div class="field">
         <span class="eyebrow">Velocidad</span>
         <div class="segmented wide">${SPEEDS.map((s, i) => `<label><input type="radio" name="speed" value="${s.v}" ${i === 2 ? "checked" : ""}><span>${s.label}</span></label>`).join("")}</div>
       </div>
       <div class="banner" data-quality></div>
-      <p class="muted small">El video no se guarda: si cierras la app hay que volver a cargarlo. Guardar tus lanzamientos llega en el siguiente paso.</p>
+      <p class="muted small">El video no se guarda: si cierras la app hay que volver a cargarlo. Guardar tus lanzamientos llega más adelante.</p>
     </section>
   `;
   wire();
@@ -151,6 +168,7 @@ async function analyze(file) {
     });
 
     session = createSession({ raw, name: file.name.replace(/\.[^.]+$/, ""), hand: prefs().hand, video });
+    session.throws = detectThrows(session);
     box.hidden = true;
     showPlayer();
   } catch (err) {
@@ -205,6 +223,7 @@ function showPlayer() {
     ? `${icon("alert")}<span>Solo vimos tu cuerpo en el ${Math.round(share * 100)} % de los cuadros. Graba con más luz, más lejos o de lado, con todo el cuerpo en el cuadro.</span>`
     : `${icon("check")}<span>Cuerpo detectado en el ${Math.round(share * 100)} % de los cuadros · ${session.frames.length} cuadros (~${session.fps} por segundo).</span>`;
 
+  renderThrows();
   video.playbackRate = Number(view.querySelector("[name=speed]:checked").value);
   player.scrollIntoView({ behavior: "smooth", block: "start" });
   requestAnimationFrame(redraw);
@@ -220,10 +239,43 @@ function redraw() {
   const canvas = $("[data-canvas]");
   fitCanvas(canvas);
   const i = currentIndex();
-  if (showSkeleton) drawSkeleton(canvas, session, i, { hand: session.hand });
+  const near = throwNear(session, session.frames[i].t);
+  const n = near ? session.throws.indexOf(near) + 1 : 0;
+  const atRelease = !!near && frameIndexAt(session.frames, near.release) === i;
+  if (showSkeleton) drawSkeleton(canvas, session, i, { hand: session.hand, release: atRelease });
   else canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
   $("[data-scrub]").value = String(video.currentTime);
-  $("[data-readout]").textContent = `${video.currentTime.toFixed(2).replace(".", ",")} s · cuadro ${i + 1} de ${session.frames.length}`;
+  const where = atRelease ? ` · suelta del ${n}` : near ? ` · lanzamiento ${n}` : "";
+  $("[data-readout]").textContent = `${secs(video.currentTime)} s · cuadro ${i + 1} de ${session.frames.length}${where}`;
+
+  // Lanzamiento actual: resaltado en la lista y sus acciones.
+  view.querySelectorAll("[data-throw]").forEach((b) => b.setAttribute("aria-current", String(b.dataset.throw === near?.id)));
+  const mark = $('[data-act="mark"]');
+  mark.hidden = atRelease;
+  mark.textContent = near ? `Mover la suelta del ${n} aquí` : "Marcar suelta aquí";
+  $('[data-act="replay"]').hidden = !near;
+  const remove = $('[data-act="remove"]');
+  remove.hidden = !near;
+  remove.textContent = `Quitar el ${n}`;
+}
+
+// Lista de lanzamientos, marcas en la barra y ayuda. Se rearma cuando cambian.
+function renderThrows() {
+  const list = session.throws;
+  $("[data-throws-title]").textContent = list.length ? `Lanzamientos · ${list.length}` : "Lanzamientos";
+  $("[data-throws]").innerHTML = list
+    .map((th, k) => `<button type="button" class="throw-chip" data-throw="${th.id}" aria-label="Lanzamiento ${k + 1}, suelta a los ${secs(th.release)} s">${k + 1}<span class="num">${secs(th.release)} s</span></button>`)
+    .join("");
+  // Cada marca va donde queda el centro del botón de la barra (22 px de ancho) en ese momento.
+  $("[data-marks]").innerHTML = list.map((th) => `<span style="left: calc(11px + (100% - 22px) * ${th.release / session.duration})"></span>`).join("");
+  $("[data-throws-hint]").textContent = list.length
+    ? "Toca uno para ir a su suelta. La suelta es estimada (cuando tu mano va más rápido): si no cae justo, ve al cuadro correcto y toca Mover la suelta aquí."
+    : "No encontramos lanzamientos. Si hay alguno, ve al cuadro en que sueltas el disco y toca Marcar suelta aquí.";
+  redraw();
+}
+
+function currentThrow() {
+  return throwNear(session, session.frames[currentIndex()].t);
 }
 
 // Mientras se reproduce: un dibujo por cuadro del video (o por cuadro de pantalla si el navegador
@@ -231,6 +283,12 @@ function redraw() {
 function loop() {
   const video = $("[data-video]");
   if (!video || video.paused) return;
+  if (stopAt != null && video.currentTime >= stopAt) {
+    video.pause();
+    seek(stopAt);
+    stopAt = null;
+    return;
+  }
   redraw();
   if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(loop);
   else requestAnimationFrame(loop);
@@ -245,6 +303,7 @@ function play() {
 }
 
 function pause() {
+  stopAt = null;
   const video = $("[data-video]");
   if (video && !video.paused) video.pause();
   setPlayIcon(false);
@@ -270,14 +329,25 @@ function seek(t) {
   video.currentTime = Math.min(session.duration, Math.max(0, t));
 }
 
+// Ver un lanzamiento completo, a la velocidad elegida, y pausa. start–end es solo la parte rápida
+// del brazo: medio segundo antes y 0,3 s después muestran también la preparación y el final.
+function replay(th) {
+  pause();
+  seek(Math.max(0, th.start - 0.5));
+  stopAt = Math.min(session.duration, th.end + 0.3);
+  play();
+}
+
 // ---------- Eventos ----------
 
 function wire() {
   view.querySelectorAll("[name=hand]").forEach((r) => r.addEventListener("change", () => {
     savePrefs({ hand: r.value });
     if (session) {
+      // Otro brazo: se buscan de nuevo los lanzamientos (las correcciones a mano se pierden).
       session.hand = r.value;
-      redraw();
+      session.throws = detectThrows(session);
+      renderThrows();
     }
   }));
   view.querySelectorAll("[data-file]").forEach((input) => input.addEventListener("change", () => {
@@ -303,6 +373,28 @@ function wire() {
     showSkeleton = !showSkeleton;
     e.currentTarget.setAttribute("aria-pressed", String(showSkeleton));
     redraw();
+  });
+  $("[data-throws]").addEventListener("click", (e) => {
+    const th = session.throws.find((x) => x.id === e.target.closest("[data-throw]")?.dataset.throw);
+    if (!th) return;
+    pause();
+    seek(th.release);
+  });
+  $('[data-act="mark"]').addEventListener("click", () => {
+    pause();
+    const th = markRelease(session, currentIndex());
+    renderThrows();
+    seek(th.release);
+  });
+  $('[data-act="remove"]').addEventListener("click", () => {
+    const th = currentThrow();
+    if (!th) return;
+    removeThrow(session, th.id);
+    renderThrows();
+  });
+  $('[data-act="replay"]').addEventListener("click", () => {
+    const th = currentThrow();
+    if (th) replay(th);
   });
   window.addEventListener("resize", () => session && redraw());
 }

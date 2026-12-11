@@ -26,10 +26,15 @@ Luego abre http://localhost:5299. Desde el iPhone (mismo Wi-Fi): `http://<IP de 
 | `app.js` | Pantalla: grabar o subir el video, analizarlo y el reproductor |
 | `pose.js` | Detección de pose con MediaPipe, cuadro a cuadro, en el navegador |
 | `session.js` | La sesión (una serie de lanzamientos): solo el esqueleto, nunca el video |
-| `skeleton.js` | Dibujo del esqueleto (el brazo que lanza, en ámbar) |
+| `skeleton.js` | Dibujo del esqueleto (el brazo que lanza, en ámbar; anillo en la suelta) |
+| `throws.js` | Encuentra cada lanzamiento y su suelta (la mano a su máxima velocidad). Umbrales en `DETECT`: estimados, se ajustan con videos reales |
 | `store.js` | Datos en el celular, con nombre propio (`ulti-throws:v1`) |
 | `icons.js`, `icons/` | Íconos |
 | `sw.js`, `manifest.json` | Instalarla en el iPhone y usarla sin internet |
+
+## Pruebas
+
+Abre http://localhost:5299/tests/ con la app corriendo en la Mac.
 
 ## Datos
 
