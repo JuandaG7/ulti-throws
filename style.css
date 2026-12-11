@@ -74,7 +74,7 @@ progress { width: 100%; accent-color: var(--accent); }
   background: linear-gradient(var(--bg) 72%, transparent);
 }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-display); font-weight: 500; font-size: 1.15rem; letter-spacing: 0.32em; color: var(--text); }
-.brand-mark { width: 44px; height: 31px; display: block; }
+.brand-mark { width: 44px; height: 40px; display: block; margin: -4px 0; }
 main { display: flex; flex-direction: column; gap: 40px; outline: none; }
 section { display: flex; flex-direction: column; gap: 16px; }
 .page-head { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
@@ -115,14 +115,6 @@ section { display: flex; flex-direction: column; gap: 16px; }
 .banner.warn { background: rgba(251, 191, 36, 0.1); border-color: rgba(251, 191, 36, 0.4); }
 .banner.warn .icon { color: var(--warn); }
 .tips { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--text-2); font-size: 0.92rem; }
-
-/* ---------- Ir a Ulti Coach ---------- */
-.switch-app {
-  display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px;
-  border-radius: 99px; border: 1px solid var(--border); background: var(--surface-2);
-  font-size: 0.9rem; font-weight: 600; color: var(--text-2);
-}
-.switch-app:active { background: var(--surface-3); }
 
 /* ---------- Captura ---------- */
 .capture { display: flex; flex-direction: column; gap: 18px; }

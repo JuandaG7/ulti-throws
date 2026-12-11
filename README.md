@@ -1,7 +1,8 @@
 # Ulti Throws
 
-App web para analizar tus lanzamientos de ultimate con video, en el celular. Hermana de
-[Ulti Coach](https://github.com/JuandaG7/ulti-coach) (la parte física). Todo corre en el navegador:
+App web para analizar tus lanzamientos de ultimate con video, en el celular. Es una app
+independiente: complementa a Ulti Coach (la parte física), pero no comparten datos ni enlaces.
+Todo corre en el navegador:
 el video nunca sale de tu celular y tampoco se guarda (solo el esqueleto).
 
 ## Correrla en la Mac

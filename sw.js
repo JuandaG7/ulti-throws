@@ -4,7 +4,7 @@
 // - Cachés con nombre propio ("ulti-throws-…"): en juandag7.github.io viven otras apps (Ulti Coach,
 //   etc.) con sus cachés, y solo se borran las versiones viejas de esta.
 // - MediaPipe (CDN): caché aparte que sobrevive entre versiones, porque pesa.
-const CACHE = "ulti-throws-v1";
+const CACHE = "ulti-throws-v2";
 const CDN_CACHE = "ulti-throws-cdn";
 const SHELL = [
   "./", "./index.html", "./style.css", "./app.js", "./store.js", "./session.js", "./skeleton.js", "./throws.js", "./metrics.js", "./tags.js",
