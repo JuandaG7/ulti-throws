@@ -1,11 +1,12 @@
 // Ulti Throws. Fase 1: grabar o subir un video, detectar la pose cuadro a cuadro y verla encima
 // del video, en cámara lenta y cuadro por cuadro (paso 1); encontrar cada lanzamiento y su suelta,
-// con corrección a mano (paso 2). Lo que sigue: medirlo, etiquetarlo y guardarlo (IndexedDB).
+// con corrección a mano (paso 2), y sus medidas (paso 3). Lo que sigue: etiquetarlo y guardarlo.
 import { icon } from "./icons.js";
 import { prefs, savePrefs } from "./store.js";
 import { createSession, detectedShare, frameIndexAt } from "./session.js";
 import { drawSkeleton, fitCanvas } from "./skeleton.js";
 import { detectThrows, markRelease, removeThrow, throwNear } from "./throws.js";
+import { measure, METRICS } from "./metrics.js";
 
 const MAX_SECONDS = 90; // una serie de ~5 lanzamientos cabe en menos de un minuto
 const SAMPLE_FPS = 30; // cuadros analizados por segundo de video
@@ -26,6 +27,7 @@ let busy = false;
 let cancelled = false;
 let showSkeleton = true;
 let stopAt = null; // "Ver desde el armado": dónde pausar (fin del remate)
+let shownMetrics = null; // qué lanzamiento muestra el panel de medidas (para no rearmarlo en cada cuadro)
 
 const secs = (t) => t.toFixed(2).replace(".", ",");
 
@@ -99,6 +101,7 @@ function render() {
           <button type="button" class="btn secondary" data-act="replay" hidden>${icon("play")} Ver desde el armado</button>
           <button type="button" class="btn ghost" data-act="remove" hidden>Quitar</button>
         </div>
+        <div class="metrics" data-metrics hidden></div>
       </div>
       <div class="field">
         <span class="eyebrow">Velocidad</span>
@@ -168,7 +171,7 @@ async function analyze(file) {
     });
 
     session = createSession({ raw, name: file.name.replace(/\.[^.]+$/, ""), hand: prefs().hand, video });
-    session.throws = detectThrows(session);
+    findThrows();
     box.hidden = true;
     showPlayer();
   } catch (err) {
@@ -257,6 +260,39 @@ function redraw() {
   const remove = $('[data-act="remove"]');
   remove.hidden = !near;
   remove.textContent = `Quitar el ${n}`;
+  const key = near ? `${near.id}:${near.release}:${n}` : "";
+  if (key !== shownMetrics) {
+    shownMetrics = key;
+    renderMetrics(near, n);
+  }
+}
+
+// Medidas del lanzamiento actual. Sin juicios todavía (bien/mal): eso llega con las reglas de errores.
+function renderMetrics(th, n) {
+  const box = $("[data-metrics]");
+  box.hidden = !th;
+  if (!th) return;
+  const m = th.metrics ?? {};
+  const rows = METRICS.map((d) => ({ d, v: d.value(m) })).filter((x) => x.v);
+  const help = (d) => (typeof d.help === "function" ? d.help(m) : d.help);
+  box.innerHTML = `
+    <h3 class="metrics-title">Lanzamiento ${n}${th.auto ? "" : " · suelta marcada a mano"}</h3>
+    ${rows.length
+      ? `<dl>${rows.map(({ d, v }) => `<div><dt>${d.label}</dt><dd class="num">${v}</dd><p class="small muted">${help(d)}</p></div>`).join("")}</dl>`
+      : `<p class="small muted">No vimos tu cuerpo en este lanzamiento: no hay medidas.</p>`}
+    ${m.coverage != null && m.coverage < 0.7 ? `<p class="banner warn">${icon("alert")}<span>Solo vimos tu cuerpo en el ${Math.round(m.coverage * 100)} % de este lanzamiento: las medidas pueden fallar.</span></p>` : ""}
+    <p class="small muted">Valores aproximados (una sola cámara): sirven para comparar tus lanzamientos entre sí y ver cómo cambias.</p>`;
+}
+
+// Busca los lanzamientos y los mide. Las medidas se recalculan cada vez que cambia una suelta.
+function findThrows() {
+  session.throws = detectThrows(session);
+  measureAll();
+}
+
+function measureAll() {
+  for (const th of session.throws) th.metrics = measure(session, th);
+  shownMetrics = null;
 }
 
 // Lista de lanzamientos, marcas en la barra y ayuda. Se rearma cuando cambian.
@@ -346,7 +382,7 @@ function wire() {
     if (session) {
       // Otro brazo: se buscan de nuevo los lanzamientos (las correcciones a mano se pierden).
       session.hand = r.value;
-      session.throws = detectThrows(session);
+      findThrows();
       renderThrows();
     }
   }));
@@ -383,6 +419,7 @@ function wire() {
   $('[data-act="mark"]').addEventListener("click", () => {
     pause();
     const th = markRelease(session, currentIndex());
+    measureAll();
     renderThrows();
     seek(th.release);
   });

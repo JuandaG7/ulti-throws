@@ -7,7 +7,7 @@
 const CACHE = "ulti-throws-v1";
 const CDN_CACHE = "ulti-throws-cdn";
 const SHELL = [
-  "./", "./index.html", "./style.css", "./app.js", "./store.js", "./session.js", "./skeleton.js", "./throws.js",
+  "./", "./index.html", "./style.css", "./app.js", "./store.js", "./session.js", "./skeleton.js", "./throws.js", "./metrics.js",
   "./pose.js", "./icons.js", "./manifest.json",
   "./icons/mark.svg", "./icons/logo.svg", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512.png",
 ];

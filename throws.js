@@ -26,10 +26,11 @@ const world = (f, i) => [f.w[3 * i], f.w[3 * i + 1], f.w[3 * i + 2]];
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const r2 = (v) => Math.round(v * 100) / 100;
 
-// Posición de la muñeca que lanza, cuadro a cuadro. De lado, MediaPipe a veces confunde el brazo
-// izquierdo con el derecho por unos cuadros: si muñeca y codo quedan mucho más cerca de donde estaba
-// el otro brazo, se intercambian. Sin esto, cada confusión parecería un lanzamiento.
-export function wristTrack(frames, hand) {
+// De lado, MediaPipe a veces confunde el brazo izquierdo con el derecho por unos cuadros. Para cada
+// cuadro: true si hay que intercambiar los lados (muñeca y codo quedan mucho más cerca de donde estaba
+// el otro brazo), false si no, null si no se vio el cuerpo. Sin esto, cada confusión parecería un
+// lanzamiento. metrics.js lo usa también para medir siempre el lado correcto.
+export function armSwaps(frames, hand) {
   const me = SIDE[hand] ?? SIDE.R;
   const other = me === SIDE.R ? SIDE.L : SIDE.R;
   let prev = null;
@@ -47,8 +48,20 @@ export function wristTrack(frames, hand) {
       }
     }
     prev = { mine, theirs };
-    const vis = f.c ? f.c[swapped ? other.wrist : me.wrist] : 1;
-    return vis < DETECT.minVis ? null : { t: f.t, p: mine[0] };
+    return swapped;
+  });
+}
+
+// Posición de la muñeca que lanza, cuadro a cuadro (null si no se ve o está tapada).
+export function wristTrack(frames, hand) {
+  const me = SIDE[hand] ?? SIDE.R;
+  const other = me === SIDE.R ? SIDE.L : SIDE.R;
+  const swaps = armSwaps(frames, hand);
+  return frames.map((f, i) => {
+    if (swaps[i] == null) return null;
+    const k = swaps[i] ? other.wrist : me.wrist;
+    const vis = f.c ? f.c[k] : 1;
+    return vis < DETECT.minVis ? null : { t: f.t, p: world(f, k) };
   });
 }
 
