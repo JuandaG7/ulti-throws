@@ -1,7 +1,8 @@
 // Ulti Throws. Fase 1: grabar o subir un video, detectar la pose cuadro a cuadro y verla encima
 // del video, en cámara lenta y cuadro por cuadro (paso 1); encontrar cada lanzamiento y su suelta,
-// con corrección a mano (paso 2), sus medidas (paso 3) y tus etiquetas (paso 4). Lo que sigue:
-// guardarlo todo en el celular y las estadísticas.
+// con corrección a mano (paso 2), sus medidas (paso 3) y tus etiquetas (paso 4); todo se guarda en
+// el celular y la pestaña Progreso muestra tus sesiones y estadísticas (paso 5).
+// Una sesión guardada se ve sin video (solo el esqueleto), salvo que vuelvas a elegir el video.
 import { icon } from "./icons.js";
 import { prefs, savePrefs } from "./store.js";
 import { createSession, detectedShare, frameIndexAt } from "./session.js";
@@ -9,6 +10,8 @@ import { drawSkeleton, fitCanvas } from "./skeleton.js";
 import { detectThrows, markRelease, removeThrow, throwNear } from "./throws.js";
 import { measure, METRICS } from "./metrics.js";
 import { TAGS, setTag, copyTags, hasRepeatTags, option } from "./tags.js";
+import { saveSession, saveSeries, loadSession, askToPersist } from "./db.js";
+import { renderProgress } from "./progress.js";
 
 const MAX_SECONDS = 90; // una serie de ~5 lanzamientos cabe en menos de un minuto
 const SAMPLE_FPS = 30; // cuadros analizados por segundo de video
@@ -30,6 +33,10 @@ let cancelled = false;
 let showSkeleton = true;
 let stopAt = null; // "Ver desde el armado": dónde pausar (fin del remate)
 let shownDetail = null; // qué lanzamiento muestra el panel (para no rearmarlo en cada cuadro)
+// Reloj del reproductor. Con video manda el video; una sesión guardada no tiene video y avanza
+// con este reloj propio (mismas velocidades, mismo cuadro a cuadro).
+let hasVideo = false;
+const clock = { t: 0, playing: false, last: 0 };
 
 const secs = (t) => t.toFixed(2).replace(".", ",");
 
@@ -38,6 +45,7 @@ const secs = (t) => t.toFixed(2).replace(".", ",");
 function render() {
   const { hand } = prefs();
   view.innerHTML = `
+    <div class="tab" data-tab="lanzar">
     <header class="page-head">
       <h1 class="display">Lanzamientos</h1>
       <p class="muted small">Graba una serie de lanzamientos y mira tu cuerpo cuadro a cuadro.</p>
@@ -80,6 +88,8 @@ function render() {
         <h2 class="section-title" data-title>Tu video</h2>
         <button type="button" class="chip-toggle" data-act="skeleton" aria-pressed="true">Esqueleto</button>
       </div>
+      <div class="banner" data-novideo hidden>${icon("video")}<span>Sesión guardada: ves solo tu esqueleto.
+        <label class="link">Agregar el video<input type="file" accept="video/*" hidden data-attach></label> para verlo debajo.</span></div>
       <div class="stage" data-stage>
         <video playsinline muted preload="auto" data-video></video>
         <canvas data-canvas></canvas>
@@ -110,8 +120,10 @@ function render() {
         <div class="segmented wide">${SPEEDS.map((s, i) => `<label><input type="radio" name="speed" value="${s.v}" ${i === 2 ? "checked" : ""}><span>${s.label}</span></label>`).join("")}</div>
       </div>
       <div class="banner" data-quality></div>
-      <p class="muted small">El video no se guarda: si cierras la app hay que volver a cargarlo. Guardar tus lanzamientos llega más adelante.</p>
+      <p class="small muted" data-saved></p>
     </section>
+    </div>
+    <div class="tab" data-tab="progreso" hidden></div>
   `;
   wire();
   preload();
@@ -173,9 +185,14 @@ async function analyze(file) {
     });
 
     session = createSession({ raw, name: file.name.replace(/\.[^.]+$/, ""), hand: prefs().hand, video });
+    // Fecha de grabación (para las estadísticas por semana), si el archivo la trae y es creíble.
+    if (file.lastModified > Date.UTC(2015, 0) && file.lastModified <= Date.now()) session.recordedAt = file.lastModified;
     findThrows();
+    hasVideo = true;
     box.hidden = true;
     showPlayer();
+    setSaved(saveSession(session));
+    askToPersist();
   } catch (err) {
     box.hidden = true;
     if (err.message !== "cancelado") {
@@ -214,6 +231,8 @@ function showPlayer() {
   const video = $("[data-video]");
   const stage = $("[data-stage]");
   player.hidden = false;
+  video.hidden = !hasVideo;
+  $("[data-novideo]").hidden = hasVideo;
   // El escenario toma la proporción del video y no pasa de 68 % del alto de la pantalla: así el
   // esqueleto (en coordenadas 0–1 del video) cae justo encima del cuerpo.
   stage.style.aspectRatio = `${session.w} / ${session.h}`;
@@ -229,18 +248,21 @@ function showPlayer() {
     : `${icon("check")}<span>Cuerpo detectado en el ${Math.round(share * 100)} % de los cuadros · ${session.frames.length} cuadros (~${session.fps} por segundo).</span>`;
 
   renderThrows();
-  video.playbackRate = Number(view.querySelector("[name=speed]:checked").value);
+  video.playbackRate = rate();
   player.scrollIntoView({ behavior: "smooth", block: "start" });
   requestAnimationFrame(redraw);
 }
 
+const rate = () => Number(view.querySelector("[name=speed]:checked").value);
+const now = () => (hasVideo ? $("[data-video]").currentTime : clock.t);
+const isPlaying = () => (hasVideo ? !$("[data-video]").paused : clock.playing);
+
 function currentIndex() {
-  return frameIndexAt(session.frames, $("[data-video]").currentTime);
+  return frameIndexAt(session.frames, now());
 }
 
 function redraw() {
-  if (!session || !view.isConnected) return;
-  const video = $("[data-video]");
+  if (!session || !view.isConnected || !session.frames.length) return;
   const canvas = $("[data-canvas]");
   fitCanvas(canvas);
   const i = currentIndex();
@@ -249,9 +271,9 @@ function redraw() {
   const atRelease = !!near && frameIndexAt(session.frames, near.release) === i;
   if (showSkeleton) drawSkeleton(canvas, session, i, { hand: session.hand, release: atRelease });
   else canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
-  $("[data-scrub]").value = String(video.currentTime);
+  $("[data-scrub]").value = String(now());
   const where = atRelease ? ` · suelta del ${n}` : near ? ` · lanzamiento ${n}` : "";
-  $("[data-readout]").textContent = `${secs(video.currentTime)} s · cuadro ${i + 1} de ${session.frames.length}${where}`;
+  $("[data-readout]").textContent = `${secs(now())} s · cuadro ${i + 1} de ${session.frames.length}${where}`;
 
   // Lanzamiento actual: resaltado en la lista y sus acciones.
   view.querySelectorAll("[data-throw]").forEach((b) => b.setAttribute("aria-current", String(b.dataset.throw === near?.id)));
@@ -367,17 +389,42 @@ function loop() {
 }
 
 function play() {
-  const video = $("[data-video]");
-  if (video.ended || video.currentTime >= session.duration - 0.05) video.currentTime = 0;
-  video.playbackRate = Number(view.querySelector("[name=speed]:checked").value);
-  video.play().then(loop).catch((err) => console.error(err));
+  if (now() >= session.duration - 0.05) seek(0);
+  if (hasVideo) {
+    const video = $("[data-video]");
+    video.playbackRate = rate();
+    video.play().then(loop).catch((err) => console.error(err));
+  } else {
+    clock.playing = true;
+    clock.last = performance.now();
+    requestAnimationFrame(tick);
+  }
   setPlayIcon(true);
+}
+
+// Reloj sin video: avanza según la velocidad elegida y para al final (o donde diga stopAt).
+function tick(ts) {
+  if (!clock.playing || hasVideo) return;
+  clock.t += ((ts - clock.last) / 1000) * rate();
+  clock.last = ts;
+  const end = stopAt ?? session.duration;
+  if (clock.t >= end) {
+    clock.t = end;
+    clock.playing = false;
+    stopAt = null;
+    setPlayIcon(false);
+  } else requestAnimationFrame(tick);
+  redraw();
 }
 
 function pause() {
   stopAt = null;
   const video = $("[data-video]");
   if (video && !video.paused) video.pause();
+  if (clock.playing) {
+    clock.playing = false;
+    redraw();
+  }
   setPlayIcon(false);
 }
 
@@ -397,8 +444,13 @@ function step(delta) {
 }
 
 function seek(t) {
-  const video = $("[data-video]");
-  video.currentTime = Math.min(session.duration, Math.max(0, t));
+  const to = Math.min(session.duration, Math.max(0, t));
+  if (hasVideo) $("[data-video]").currentTime = to;
+  else {
+    clock.t = to;
+    clock.last = performance.now();
+    redraw();
+  }
 }
 
 // Ver un lanzamiento completo, a la velocidad elegida, y pausa. start–end es solo la parte rápida
@@ -409,6 +461,95 @@ function replay(th) {
   stopAt = Math.min(session.duration, th.end + 0.3);
   play();
 }
+
+// ---------- Guardar y abrir ----------
+
+// Cada cambio (etiquetas, sueltas, mano) se guarda solo, medio segundo después del último.
+let saveTimer = null;
+function persist() {
+  clearTimeout(saveTimer);
+  const s = session;
+  saveTimer = setTimeout(() => setSaved(saveSeries(s)), 500);
+}
+
+function setSaved(promise) {
+  const el = $("[data-saved]");
+  promise
+    .then(() => {
+      el.classList.remove("error-text");
+      el.textContent = "Guardada en este celular: esqueleto, lanzamientos, medidas y etiquetas (el video no).";
+    })
+    .catch((err) => {
+      console.error(err);
+      el.classList.add("error-text");
+      el.textContent = `No se pudo guardar: ${err?.message ?? "error del celular"}. Libera espacio o exporta tus sesiones.`;
+    });
+}
+
+// Abre una sesión guardada (desde Progreso): sin video, en la suelta del primer lanzamiento.
+async function openSaved(id) {
+  pause();
+  const s = await loadSession(id);
+  if (!s) return;
+  session = s;
+  hasVideo = false;
+  const video = $("[data-video]");
+  if (video.src) URL.revokeObjectURL(video.src);
+  video.removeAttribute("src");
+  video.load();
+  clock.t = s.throws[0]?.release ?? 0;
+  shownDetail = null;
+  const radio = view.querySelector(`[name=hand][value="${s.hand}"]`);
+  if (radio) radio.checked = true;
+  $("[data-error]").hidden = true;
+  // pushState no dispara hashchange: así showTab no sube la página antes de mostrar el reproductor.
+  history.pushState(null, "", "#lanzar");
+  showTab({ scroll: false });
+  showPlayer();
+  setSaved(Promise.resolve());
+}
+
+// El mismo video de una sesión guardada, para verlo debajo del esqueleto (no se vuelve a analizar).
+async function attachVideo(file) {
+  const video = $("[data-video]");
+  const note = $("[data-novideo] span");
+  try {
+    await openVideo(video, file);
+    if (Math.abs(video.duration - session.duration) > 0.3) {
+      throw new Error(`Ese video dura ${secs(video.duration)} s y esta sesión ${secs(session.duration)} s: parece otro.`);
+    }
+    const t = clock.t;
+    hasVideo = true;
+    showPlayer();
+    seek(t);
+  } catch (err) {
+    video.removeAttribute("src");
+    note.insertAdjacentHTML("beforeend", `<span class="error-text"> ${err.message}</span>`);
+  }
+}
+
+// Si borras desde Progreso la sesión que está abierta, se cierra.
+function closeIfDeleted(id) {
+  if (session?.id !== id) return;
+  pause();
+  session = null;
+  $("[data-player]").hidden = true;
+}
+
+// ---------- Pestañas ----------
+
+function showTab({ scroll = true } = {}) {
+  const tab = location.hash === "#progreso" ? "progreso" : "lanzar";
+  view.querySelectorAll("[data-tab]").forEach((el) => (el.hidden = el.dataset.tab !== tab));
+  document.querySelectorAll(".tabbar a").forEach((a) => a.setAttribute("aria-current", a.getAttribute("href") === `#${tab}` ? "page" : "false"));
+  if (tab === "progreso") {
+    pause();
+    renderProgress(view.querySelector('[data-tab="progreso"]'), { onOpen: openSaved, onDeleted: closeIfDeleted });
+  } else if (session) requestAnimationFrame(redraw);
+  if (scroll) window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", () => showTab());
+window.addEventListener("popstate", () => showTab());
 
 // ---------- Eventos ----------
 
@@ -426,6 +567,7 @@ function wire() {
       session.hand = r.value;
       findThrows();
       renderThrows();
+      persist();
     }
   }));
   view.querySelectorAll("[data-file]").forEach((input) => input.addEventListener("change", () => {
@@ -439,14 +581,19 @@ function wire() {
   video.addEventListener("seeked", redraw);
   video.addEventListener("pause", () => (setPlayIcon(false), redraw()));
   video.addEventListener("ended", () => setPlayIcon(false));
-  $('[data-act="play"]').addEventListener("click", () => (video.paused ? play() : pause()));
+  $('[data-act="play"]').addEventListener("click", () => (isPlaying() ? pause() : play()));
   $('[data-act="prev"]').addEventListener("click", () => step(-1));
   $('[data-act="next"]').addEventListener("click", () => step(1));
   $("[data-scrub]").addEventListener("input", (e) => {
     pause();
     seek(Number(e.target.value));
   });
-  view.querySelectorAll("[name=speed]").forEach((r) => r.addEventListener("change", () => (video.playbackRate = Number(r.value))));
+  view.querySelectorAll("[name=speed]").forEach((r) => r.addEventListener("change", () => (video.playbackRate = rate())));
+  $("[data-attach]").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (file) attachVideo(file);
+  });
   $('[data-act="skeleton"]').addEventListener("click", (e) => {
     showSkeleton = !showSkeleton;
     e.currentTarget.setAttribute("aria-pressed", String(showSkeleton));
@@ -464,12 +611,14 @@ function wire() {
     measureAll();
     renderThrows();
     seek(th.release);
+    persist();
   });
   $('[data-act="remove"]').addEventListener("click", () => {
     const th = currentThrow();
     if (!th) return;
     removeThrow(session, th.id);
     renderThrows();
+    persist();
   });
   // Etiquetas: tocar pone (o quita, si ya estaba); "Igual que el anterior" copia las que se repiten.
   $("[data-detail]").addEventListener("click", (e) => {
@@ -481,6 +630,7 @@ function wire() {
     else return;
     paintTags(th);
     renderThrows();
+    persist();
   });
   $('[data-act="replay"]').addEventListener("click", () => {
     const th = currentThrow();
@@ -496,7 +646,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowRight") step(1);
   else if (e.key === " ") {
     e.preventDefault();
-    $("[data-video]").paused ? play() : pause();
+    isPlaying() ? pause() : play();
   } else return;
 });
 
@@ -515,3 +665,7 @@ if ("serviceWorker" in navigator && !isDev) {
 }
 
 render();
+document.querySelector(".tabbar").innerHTML = `
+  <a href="#lanzar">${icon("camera")}Lanzar</a>
+  <a href="#progreso">${icon("chart")}Progreso</a>`;
+showTab();

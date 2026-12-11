@@ -154,7 +154,8 @@ export function measure(session, th) {
   return m;
 }
 
-// Cómo se muestran. Mismo orden en pantalla; id = clave en las medidas guardadas.
+// Cómo se muestran (también los promedios de las estadísticas, por eso se redondea aquí).
+// Mismo orden en pantalla; id = clave en las medidas guardadas.
 const num = (v, k = 0) => v.toFixed(k).replace(".", ",");
 function heightWords(h) {
   if (h < -0.15) return "bajo la cadera";
@@ -175,31 +176,31 @@ export const METRICS = [
   {
     id: "releaseHeight",
     label: "Altura de la suelta",
-    value: (m) => (m.releaseHeight == null ? null : `${heightWords(m.releaseHeight)} · ${m.releaseCm >= 0 ? "+" : "−"}${Math.abs(m.releaseCm)} cm`),
+    value: (m) => (m.releaseHeight == null ? null : `${heightWords(m.releaseHeight)} · ${m.releaseCm >= 0 ? "+" : "−"}${Math.abs(Math.round(m.releaseCm))} cm`),
     help: "Dónde está la mano al soltar, respecto de tu cadera.",
   },
   {
     id: "baseCm",
     label: "Base en la suelta",
-    value: (m) => (m.baseCm == null ? null : `≈ ${m.baseCm} cm${m.baseLegs ? ` · ${num(m.baseLegs, 1)}× tu pierna` : ""}`),
+    value: (m) => (m.baseCm == null ? null : `≈ ${Math.round(m.baseCm)} cm${m.baseLegs ? ` · ${num(m.baseLegs, 1)}× tu pierna` : ""}`),
     help: "Distancia entre tus pies al soltar.",
   },
   {
     id: "pivotCm",
     label: "Pivote",
-    value: (m) => (m.pivotCm == null ? null : m.pivotTime ? `≈ ${m.pivotCm} cm en ${num(m.pivotTime, 2)} s` : `casi sin paso (${m.pivotCm} cm)`),
+    value: (m) => (m.pivotCm == null ? null : m.pivotTime ? `≈ ${Math.round(m.pivotCm)} cm en ${num(m.pivotTime, 2)} s` : `casi sin paso (${Math.round(m.pivotCm)} cm)`),
     help: "Cuánto abres la base con el paso antes de soltar, y en cuánto tiempo.",
   },
   {
     id: "kneeStep",
     label: "Rodillas",
-    value: (m) => (m.kneeStep == null ? null : `paso ${m.kneeStep}° · pivote ${m.kneePivot}°`),
+    value: (m) => (m.kneeStep == null ? null : `paso ${Math.round(m.kneeStep)}° · pivote ${Math.round(m.kneePivot)}°`),
     help: (m) => `Cuánto se doblan al soltar (0° = recta). Paso con la ${LEG[m.stepLeg] ?? "—"}.`,
   },
   {
     id: "separation",
     label: "Hombros vs. cadera",
-    value: (m) => (m.separation == null ? null : `separación ${m.separation}° · giro ${m.shoulderTurn}°`),
+    value: (m) => (m.separation == null ? null : `separación ${Math.round(m.separation)}° · giro ${Math.round(m.shoulderTurn)}°`),
     help: "Cuánto se adelantan o atrasan los hombros respecto de la cadera, y cuánto giran. Aproximado: la cámara de lado estima la profundidad.",
   },
   {

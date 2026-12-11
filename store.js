@@ -1,7 +1,7 @@
 // Datos de Ulti Throws en este dispositivo. Todo con nombre propio ("ulti-throws"): el sitio
 // juandag7.github.io guarda también los de Ulti Coach ("ulti-coach:v1") y otras apps, y no se tocan.
 // - localStorage "ulti-throws:v1": preferencias chicas (mano con la que lanzas).
-// - IndexedDB "ulti-throws" (paso siguiente): sesiones de video analizadas y lanzamientos etiquetados.
+// - IndexedDB "ulti-throws" (db.js): sesiones analizadas, lanzamientos, medidas y etiquetas.
 const KEY = "ulti-throws:v1";
 
 function load() {

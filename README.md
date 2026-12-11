@@ -23,13 +23,15 @@ Luego abre http://localhost:5299. Desde el iPhone (mismo Wi-Fi): `http://<IP de 
 | Archivo | Qué hace |
 |---|---|
 | `index.html`, `style.css` | Estructura y diseño (mismo lenguaje visual que Ulti Coach) |
-| `app.js` | Pantalla: grabar o subir el video, analizarlo y el reproductor |
+| `app.js` | Pestaña Lanzar: grabar o subir el video, analizarlo y el reproductor (también sin video, para sesiones guardadas) |
 | `pose.js` | Detección de pose con MediaPipe, cuadro a cuadro, en el navegador |
 | `session.js` | La sesión (una serie de lanzamientos): solo el esqueleto, nunca el video |
 | `skeleton.js` | Dibujo del esqueleto (el brazo que lanza, en ámbar; anillo en la suelta) |
 | `throws.js` | Encuentra cada lanzamiento y su suelta (la mano a su máxima velocidad). Umbrales en `DETECT`: estimados, se ajustan con videos reales |
 | `metrics.js` | Las medidas de cada lanzamiento (altura de la suelta, base, pivote, rodillas, hombros vs. cadera, remate) |
 | `tags.js` | Tus etiquetas de cada lanzamiento: tipo, curva (IO/OI), distancia, viento y resultado |
+| `db.js` | Guarda las sesiones en el celular (IndexedDB), con el esqueleto comprimido |
+| `stats.js`, `progress.js` | Pestaña Progreso: estadísticas por tipo y por semana, medidas promedio y tus sesiones |
 | `store.js` | Datos en el celular, con nombre propio (`ulti-throws:v1`) |
 | `icons.js`, `icons/` | Íconos |
 | `sw.js`, `manifest.json` | Instalarla en el iPhone y usarla sin internet |

@@ -21,7 +21,9 @@
     import { results as throws } from "./throws.test.js";
     import { results as metrics } from "./metrics.test.js";
     import { results as tags } from "./tags.test.js";
-    const results = [...throws, ...metrics, ...tags];
+    import { results as stats } from "./stats.test.js";
+    import { results as db } from "./db.test.js";
+    const results = [...throws, ...metrics, ...tags, ...stats, ...db];
     const failed = results.filter((r) => !r.ok).length;
     document.getElementById("summary").innerHTML = failed
       ? `<strong class="fail">${failed} de ${results.length} fallaron</strong>`
