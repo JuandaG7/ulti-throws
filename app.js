@@ -1,12 +1,14 @@
 // Ulti Throws. Fase 1: grabar o subir un video, detectar la pose cuadro a cuadro y verla encima
 // del video, en cámara lenta y cuadro por cuadro (paso 1); encontrar cada lanzamiento y su suelta,
-// con corrección a mano (paso 2), y sus medidas (paso 3). Lo que sigue: etiquetarlo y guardarlo.
+// con corrección a mano (paso 2), sus medidas (paso 3) y tus etiquetas (paso 4). Lo que sigue:
+// guardarlo todo en el celular y las estadísticas.
 import { icon } from "./icons.js";
 import { prefs, savePrefs } from "./store.js";
 import { createSession, detectedShare, frameIndexAt } from "./session.js";
 import { drawSkeleton, fitCanvas } from "./skeleton.js";
 import { detectThrows, markRelease, removeThrow, throwNear } from "./throws.js";
 import { measure, METRICS } from "./metrics.js";
+import { TAGS, setTag, copyTags, hasRepeatTags, option } from "./tags.js";
 
 const MAX_SECONDS = 90; // una serie de ~5 lanzamientos cabe en menos de un minuto
 const SAMPLE_FPS = 30; // cuadros analizados por segundo de video
@@ -27,7 +29,7 @@ let busy = false;
 let cancelled = false;
 let showSkeleton = true;
 let stopAt = null; // "Ver desde el armado": dónde pausar (fin del remate)
-let shownMetrics = null; // qué lanzamiento muestra el panel de medidas (para no rearmarlo en cada cuadro)
+let shownDetail = null; // qué lanzamiento muestra el panel (para no rearmarlo en cada cuadro)
 
 const secs = (t) => t.toFixed(2).replace(".", ",");
 
@@ -101,7 +103,7 @@ function render() {
           <button type="button" class="btn secondary" data-act="replay" hidden>${icon("play")} Ver desde el armado</button>
           <button type="button" class="btn ghost" data-act="remove" hidden>Quitar</button>
         </div>
-        <div class="metrics" data-metrics hidden></div>
+        <div class="detail" data-detail hidden></div>
       </div>
       <div class="field">
         <span class="eyebrow">Velocidad</span>
@@ -261,38 +263,66 @@ function redraw() {
   remove.hidden = !near;
   remove.textContent = `Quitar el ${n}`;
   const key = near ? `${near.id}:${near.release}:${n}` : "";
-  if (key !== shownMetrics) {
-    shownMetrics = key;
-    renderMetrics(near, n);
+  if (key !== shownDetail) {
+    shownDetail = key;
+    renderDetail(near, n);
   }
 }
 
-// Medidas del lanzamiento actual. Sin juicios todavía (bien/mal): eso llega con las reglas de errores.
-function renderMetrics(th, n) {
-  const box = $("[data-metrics]");
+// Panel del lanzamiento actual: tus etiquetas y sus medidas.
+function renderDetail(th, n) {
+  const box = $("[data-detail]");
   box.hidden = !th;
   if (!th) return;
+  box.dataset.id = th.id;
   const m = th.metrics ?? {};
   const rows = METRICS.map((d) => ({ d, v: d.value(m) })).filter((x) => x.v);
   const help = (d) => (typeof d.help === "function" ? d.help(m) : d.help);
+  const prev = session.throws[n - 2];
   box.innerHTML = `
-    <h3 class="metrics-title">Lanzamiento ${n}${th.auto ? "" : " · suelta marcada a mano"}</h3>
+    <h3 class="detail-title">Lanzamiento ${n}${th.auto ? "" : " · suelta marcada a mano"}</h3>
+    <div class="tags">
+      ${TAGS.map((g) => `
+        <div class="tag-group" role="group" aria-label="${g.label}">
+          <span class="eyebrow">${g.label}</span>
+          <div class="tag-row">${g.options.map((o) => `<button type="button" class="tag-chip" data-tag="${g.id}" data-v="${o.v}" ${o.tone ? `data-tone="${o.tone}"` : ""} aria-pressed="false">${o.label}</button>`).join("")}</div>
+        </div>`).join("")}
+      ${prev ? `<button type="button" class="btn ghost copy-tags" data-act="copy-tags">Igual que el ${n - 1} (tipo, curva, distancia y viento)</button>` : ""}
+    </div>
+    <div class="metrics">
+    <span class="eyebrow">Medidas</span>
     ${rows.length
       ? `<dl>${rows.map(({ d, v }) => `<div><dt>${d.label}</dt><dd class="num">${v}</dd><p class="small muted">${help(d)}</p></div>`).join("")}</dl>`
       : `<p class="small muted">No vimos tu cuerpo en este lanzamiento: no hay medidas.</p>`}
     ${m.coverage != null && m.coverage < 0.7 ? `<p class="banner warn">${icon("alert")}<span>Solo vimos tu cuerpo en el ${Math.round(m.coverage * 100)} % de este lanzamiento: las medidas pueden fallar.</span></p>` : ""}
-    <p class="small muted">Valores aproximados (una sola cámara): sirven para comparar tus lanzamientos entre sí y ver cómo cambias.</p>`;
+    <p class="small muted">Valores aproximados (una sola cámara): sirven para comparar tus lanzamientos entre sí y ver cómo cambias.</p>
+    </div>`;
+  paintTags(th);
+}
+
+// Marca las etiquetas puestas. El botón de copiar solo aparece mientras no hay ninguna (no pisa nada).
+function paintTags(th) {
+  const box = $("[data-detail]");
+  box.querySelectorAll("[data-tag]").forEach((b) => b.setAttribute("aria-pressed", String(th.tags?.[b.dataset.tag] === b.dataset.v)));
+  const copy = box.querySelector('[data-act="copy-tags"]');
+  if (copy) copy.hidden = hasRepeatTags(th) || !hasRepeatTags(session.throws[session.throws.indexOf(th) - 1] ?? {});
 }
 
 // Busca los lanzamientos y los mide. Las medidas se recalculan cada vez que cambia una suelta.
+// Si se vuelven a buscar (cambiaste la mano), cada uno conserva las etiquetas del que estaba cerca.
 function findThrows() {
+  const old = session.throws;
   session.throws = detectThrows(session);
+  for (const th of session.throws) {
+    const was = throwNear({ throws: old }, th.release);
+    if (was?.tags) th.tags = { ...was.tags };
+  }
   measureAll();
 }
 
 function measureAll() {
   for (const th of session.throws) th.metrics = measure(session, th);
-  shownMetrics = null;
+  shownDetail = null;
 }
 
 // Lista de lanzamientos, marcas en la barra y ayuda. Se rearma cuando cambian.
@@ -300,7 +330,13 @@ function renderThrows() {
   const list = session.throws;
   $("[data-throws-title]").textContent = list.length ? `Lanzamientos · ${list.length}` : "Lanzamientos";
   $("[data-throws]").innerHTML = list
-    .map((th, k) => `<button type="button" class="throw-chip" data-throw="${th.id}" aria-label="Lanzamiento ${k + 1}, suelta a los ${secs(th.release)} s">${k + 1}<span class="num">${secs(th.release)} s</span></button>`)
+    .map((th, k) => {
+      // Etiquetado: el tipo en corto en vez del segundo, y un punto del color del resultado.
+      const type = option("type", th.tags?.type);
+      const result = option("result", th.tags?.result);
+      const said = [type?.label, result?.label].filter(Boolean).join(", ");
+      return `<button type="button" class="throw-chip" data-throw="${th.id}" aria-label="Lanzamiento ${k + 1}, suelta a los ${secs(th.release)} s${said ? `, ${said}` : ""}">${k + 1}<span class="num">${type ? type.short : `${secs(th.release)} s`}</span>${result ? `<i class="dot" data-tone="${result.tone}"></i>` : ""}</button>`;
+    })
     .join("");
   // Cada marca va donde queda el centro del botón de la barra (22 px de ancho) en ese momento.
   $("[data-marks]").innerHTML = list.map((th) => `<span style="left: calc(11px + (100% - 22px) * ${th.release / session.duration})"></span>`).join("");
@@ -378,6 +414,12 @@ function replay(th) {
 
 function wire() {
   view.querySelectorAll("[name=hand]").forEach((r) => r.addEventListener("change", () => {
+    // Con otra mano se buscan de nuevo los lanzamientos: avisa si hay trabajo tuyo que se puede perder.
+    const yours = session?.throws.some((th) => !th.auto || Object.keys(th.tags ?? {}).length);
+    if (yours && !confirm("Con la otra mano se vuelven a buscar los lanzamientos: se pierden las sueltas que corregiste y las etiquetas de los que ya no aparezcan. ¿Cambiar?")) {
+      view.querySelector(`[name=hand][value="${session.hand}"]`).checked = true;
+      return;
+    }
     savePrefs({ hand: r.value });
     if (session) {
       // Otro brazo: se buscan de nuevo los lanzamientos (las correcciones a mano se pierden).
@@ -427,6 +469,17 @@ function wire() {
     const th = currentThrow();
     if (!th) return;
     removeThrow(session, th.id);
+    renderThrows();
+  });
+  // Etiquetas: tocar pone (o quita, si ya estaba); "Igual que el anterior" copia las que se repiten.
+  $("[data-detail]").addEventListener("click", (e) => {
+    const th = session.throws.find((x) => x.id === e.currentTarget.dataset.id);
+    if (!th) return;
+    const tag = e.target.closest("[data-tag]");
+    if (tag) setTag(th, tag.dataset.tag, tag.dataset.v);
+    else if (e.target.closest('[data-act="copy-tags"]')) copyTags(session.throws[session.throws.indexOf(th) - 1], th);
+    else return;
+    paintTags(th);
     renderThrows();
   });
   $('[data-act="replay"]').addEventListener("click", () => {

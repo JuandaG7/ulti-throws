@@ -20,7 +20,8 @@
   <script type="module">
     import { results as throws } from "./throws.test.js";
     import { results as metrics } from "./metrics.test.js";
-    const results = [...throws, ...metrics];
+    import { results as tags } from "./tags.test.js";
+    const results = [...throws, ...metrics, ...tags];
     const failed = results.filter((r) => !r.ok).length;
     document.getElementById("summary").innerHTML = failed
       ? `<strong class="fail">${failed} de ${results.length} fallaron</strong>`

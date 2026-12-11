@@ -155,14 +155,35 @@ section { display: flex; flex-direction: column; gap: 16px; }
 .throw-chip span { font-size: 0.85rem; font-weight: 500; color: var(--muted); }
 .throw-chip[aria-current="true"] { background: rgba(242, 196, 109, 0.16); border-color: rgba(242, 196, 109, 0.55); color: var(--warn); }
 .throw-chip[aria-current="true"] span { color: var(--warn); }
+.throw-chip .dot { width: 8px; height: 8px; border-radius: 50%; align-self: center; }
 .throw-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .throw-actions .btn { flex: 1 1 auto; min-height: 44px; padding: 0 14px; font-size: 0.95rem; }
 
 /* ---------- Medidas del lanzamiento ---------- */
+.detail { display: grid; gap: 18px; border-top: 1px solid var(--border); padding-top: 16px; }
+.detail-title { font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; }
 .metrics { display: grid; gap: 14px; border-top: 1px solid var(--border); padding-top: 16px; }
-.metrics-title { font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; }
 .metrics dl { margin: 0; display: grid; gap: 14px; }
 .metrics dl > div { display: grid; gap: 2px; }
 .metrics dt { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .metrics dd { margin: 0; font-size: 1.2rem; font-weight: 600; }
 .metrics dl p { font-size: 0.82rem; }
+
+/* ---------- Etiquetas ---------- */
+.tags { display: grid; gap: 14px; }
+.tag-group { display: grid; gap: 8px; }
+.tag-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.tag-chip {
+  min-height: 40px; padding: 0 14px; border-radius: 12px; font-size: 0.92rem; font-weight: 600;
+  background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2);
+  transition: background-color .15s, color .15s, border-color .15s;
+}
+.tag-chip:active { transform: scale(0.96); }
+.tag-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.tag-chip[aria-pressed="true"][data-tone="good"] { background: var(--good); border-color: var(--good); }
+.tag-chip[aria-pressed="true"][data-tone="warn"] { background: var(--warn); border-color: var(--warn); }
+.tag-chip[aria-pressed="true"][data-tone="bad"] { background: var(--bad); border-color: var(--bad); }
+.dot[data-tone="good"] { background: var(--good); }
+.dot[data-tone="warn"] { background: var(--warn); }
+.dot[data-tone="bad"] { background: var(--bad); }
+.copy-tags { justify-self: start; min-height: 40px; padding: 0 4px; font-size: 0.9rem; text-decoration: underline; text-underline-offset: 3px; }

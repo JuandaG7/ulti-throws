@@ -29,6 +29,7 @@ Luego abre http://localhost:5299. Desde el iPhone (mismo Wi-Fi): `http://<IP de 
 | `skeleton.js` | Dibujo del esqueleto (el brazo que lanza, en ámbar; anillo en la suelta) |
 | `throws.js` | Encuentra cada lanzamiento y su suelta (la mano a su máxima velocidad). Umbrales en `DETECT`: estimados, se ajustan con videos reales |
 | `metrics.js` | Las medidas de cada lanzamiento (altura de la suelta, base, pivote, rodillas, hombros vs. cadera, remate) |
+| `tags.js` | Tus etiquetas de cada lanzamiento: tipo, curva (IO/OI), distancia, viento y resultado |
 | `store.js` | Datos en el celular, con nombre propio (`ulti-throws:v1`) |
 | `icons.js`, `icons/` | Íconos |
 | `sw.js`, `manifest.json` | Instalarla en el iPhone y usarla sin internet |
